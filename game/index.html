@@ -3,17 +3,81 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Block Dodger</title>
+<title>Tideglass Chart — a sunken-map maze</title>
 <style>
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #11141b; }
-  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
-  /* Read aloud, never shown: the status line screen readers announce. */
-  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  :root{
+    --ink:#0b2233; --deep:#071826; --panel:#0e2c40; --brass:#d9a441;
+    --brass-hi:#ffd97a; --foam:#e8f4f2; --muted:#9fc3c9; --coral:#ff7a59;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:radial-gradient(1200px 700px at 30% 20%,#123a52 0%,var(--deep) 62%,#04101b 100%);
+    color:var(--foam);font-family:Georgia,'Times New Roman',serif;min-height:100vh}
+  #wrap{max-width:1280px;margin:0 auto;padding:14px 16px 10px}
+  header{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap}
+  h1{margin:0;font-size:30px;letter-spacing:2px;color:var(--brass-hi);font-variant:small-caps;
+     text-shadow:0 2px 0 rgba(0,0,0,.45)}
+  header .tag{color:var(--muted);font-style:italic;font-size:14px}
+  #stage{display:flex;gap:14px;margin-top:10px;align-items:flex-start}
+  #boardBox{position:relative;flex:0 0 auto}
+  canvas#board{display:block;border:3px solid var(--brass);border-radius:10px;
+    box-shadow:0 14px 40px rgba(0,0,0,.55), inset 0 0 0 2px rgba(0,0,0,.4);background:#0a2a3f}
+  #side{flex:1 1 auto;min-width:250px;background:linear-gradient(180deg,rgba(20,58,82,.92),rgba(10,36,54,.94));
+    border:2px solid rgba(217,164,65,.65);border-radius:10px;padding:12px 14px;
+    box-shadow:0 14px 40px rgba(0,0,0,.45)}
+  #side h2{margin:0 0 8px;font-size:15px;letter-spacing:2px;color:var(--brass-hi);font-variant:small-caps}
+  .hud{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;font-family:Verdana,Geneva,sans-serif;font-size:13px}
+  .hud b{color:#fff;font-size:16px}
+  .hud .lab{color:var(--muted);font-size:10px;letter-spacing:1.5px;text-transform:uppercase}
+  canvas#minimap{display:block;margin:6px auto 2px;border:1.5px solid rgba(217,164,65,.7);border-radius:6px;background:#081e2e}
+  #msg{min-height:38px;margin:8px 0 4px;font-style:italic;color:#ffe9b0;font-size:14px;line-height:1.35}
+  .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+  button{cursor:pointer;background:linear-gradient(180deg,#e7b954,#b9822e);color:#241703;border:1px solid #7c5514;
+    border-radius:7px;padding:8px 13px;font-family:Verdana,Geneva,sans-serif;font-size:13px;font-weight:bold;
+    box-shadow:0 3px 0 #6d4a10}
+  button:active{transform:translateY(2px);box-shadow:0 1px 0 #6d4a10}
+  button.ghost{background:rgba(255,255,255,.08);color:var(--foam);border-color:rgba(217,164,65,.6);box-shadow:none}
+  .legend{font-family:Verdana,Geneva,sans-serif;font-size:11.5px;color:var(--muted);line-height:1.75;margin-top:10px}
+  .legend .dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+  footer{margin-top:9px;color:var(--muted);font-family:Verdana,Geneva,sans-serif;font-size:12px;line-height:1.6}
+  footer b{color:var(--foam)}
+  #overlay{position:absolute;inset:0;display:none;align-items:center;justify-content:center;
+    background:rgba(4,18,28,.72);border-radius:10px;z-index:5}
+  #overlay.show{display:flex}
+  .card{max-width:560px;text-align:center;padding:26px 34px;background:linear-gradient(180deg,rgba(16,52,74,.97),rgba(8,30,46,.97));
+    border:2px solid var(--brass);border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+  .card h2{margin:0 0 6px;font-size:34px;letter-spacing:2px;color:var(--brass-hi);font-variant:small-caps}
+  .card p{margin:8px 0;color:var(--foam);line-height:1.55;font-size:15px}
+  .card .small{color:var(--muted);font-size:13px;font-style:italic}
+  .card .stats{font-family:Verdana,Geneva,sans-serif;font-size:14px;line-height:1.9;color:#ffe9b0}
 </style>
 </head>
 <body>
-<canvas id="game" aria-label="Block Dodger: move the paddle left and right to dodge falling blocks and catch coins"></canvas>
-<p id="status" role="status" aria-live="polite"></p>
-<script type="module" src="./src/main.js"></script>
+<div id="wrap">
+  <header>
+    <h1>Tideglass Chart</h1>
+    <span class="tag">a sunken-map maze — chart every corridor, reach the tide gate</span>
+  </header>
+  <div id="stage">
+    <div id="boardBox">
+      <canvas id="board" width="880" height="640"></canvas>
+      <div id="overlay"></div>
+    </div>
+    <aside id="side">
+      <h2>Captain's Log</h2>
+      <div class="hud" id="hud"></div>
+      <h2 style="margin-top:12px">Charted Waters</h2>
+      <canvas id="minimap" width="300" height="214"></canvas>
+      <div id="msg">Find the glowing tide gate.</div>
+      <div class="btns">
+        <button id="btnSonar" type="button">Sonar ping (Space)</button>
+        <button id="btnRestart" class="ghost" type="button">Restart chart</button>
+        <button id="btnMute" class="ghost" type="button">Sound: on</button>
+      </div>
+      <div class="legend" id="legend"></div>
+    </aside>
+  </div>
+  <footer id="controls"></footer>
+</div>
+<script type="module" src="src/main.js"></script>
 </body>
 </html>
